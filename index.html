@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ジュエル争奪ばとる！ | 宝石集め対戦アクション</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="ジュエル争奪">
+<style>
+  :root{
+    --ink:#16264c; --yellow:#ffd93d; --pink:#ff6b9d; --teal:#2ec4b6;
+    --paper:#ffffff; --soft:#f2f6ff; --red:#ff5252; --gem:#37c8f5;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; margin:0; padding:0; overflow:hidden; overscroll-behavior:none; }
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--paper); color:var(--ink); font-weight:700;
+    height:100dvh; position:fixed; inset:0; touch-action:manipulation;
+    user-select:none; -webkit-user-select:none;
+  }
+  button{ font-family:inherit; font-weight:800; cursor:pointer; }
+  input{ font-family:inherit; font-weight:700; }
+
+  .screen{ display:none; height:100dvh; flex-direction:column; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .screen.active{ display:flex; }
+
+  /* ---------- 共通ボタン ---------- */
+  .btn{
+    border:3px solid var(--ink); border-radius:999px; background:var(--yellow); color:var(--ink);
+    padding:12px 22px; font-size:17px; box-shadow:0 4px 0 var(--ink); transition:transform .06s, box-shadow .06s;
+  }
+  .btn:active{ transform:translateY(4px); box-shadow:0 0 0 var(--ink); }
+  .btn.pink{ background:var(--pink); color:#fff; }
+  .btn.teal{ background:var(--teal); color:#fff; }
+  .btn.white{ background:#fff; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .btn.small{ padding:7px 14px; font-size:14px; border-width:2px; box-shadow:0 3px 0 var(--ink); }
+  .btn.small:active{ transform:translateY(3px); box-shadow:0 0 0 var(--ink); }
+
+  .name-input, .code-input{
+    border:3px solid var(--ink); border-radius:14px; padding:11px 14px; font-size:17px;
+    width:min(78vw,320px); text-align:center; background:#fff; color:var(--ink); outline:none;
+  }
+  .code-input{ letter-spacing:.35em; text-transform:uppercase; font-weight:900; }
+  .err{ color:var(--red); font-size:14px; min-height:20px; margin:2px 0 0; }
+
+  /* ---------- タイトル画面 ---------- */
+  #screen-title{ align-items:center; justify-content:center; text-align:center; gap:9px; overflow-y:auto; }
+  .logo-gems{ display:flex; gap:10px; margin-bottom:2px; }
+  .mini-gem{ font-size:34px; animation:floaty 2.4s ease-in-out infinite; }
+  .mini-gem:nth-child(2){ animation-delay:.35s; } .mini-gem:nth-child(3){ animation-delay:.7s; }
+  @keyframes floaty{ 0%,100%{ transform:translateY(0) rotate(-6deg);} 50%{ transform:translateY(-9px) rotate(6deg);} }
+  .logo{
+    font-size:min(11.5vw,64px); line-height:1.08; font-weight:900; letter-spacing:.02em; margin:0;
+    animation:pop .55s cubic-bezier(.2,2.2,.4,1) both;
+  }
+  .logo .l1{ color:var(--gem); } .logo .l2{ color:var(--pink); } .logo .l3{ color:#f5a623; }
+  @keyframes pop{ 0%{ transform:scale(.4); opacity:0;} 100%{ transform:scale(1); opacity:1;} }
+  .tagline{ font-size:14px; margin:0 0 4px; }
+  .title-block{ display:flex; flex-direction:column; align-items:center; gap:9px; }
+  .divider{ display:flex; align-items:center; gap:10px; width:min(78vw,320px); color:#8a94ad; font-size:13px; }
+  .divider::before,.divider::after{ content:""; flex:1; border-top:2px dashed #c4ccdd; }
+  .howto{
+    text-align:left; background:var(--soft); border:3px solid var(--ink); border-radius:16px;
+    padding:10px 14px; font-size:13.5px; line-height:1.55; width:min(88vw,430px);
+  }
+  .howto b{ color:var(--pink); }
+
+  /* ---------- ロビー ---------- */
+  #screen-lobby{ align-items:center; gap:12px; }
+  .lobby-title{ font-size:24px; font-weight:900; margin:6px 0 0; }
+  .room-code{
+    font-size:52px; font-weight:900; letter-spacing:.3em; background:var(--yellow);
+    border:3px solid var(--ink); border-radius:18px; padding:6px 10px 6px calc(10px + .3em); line-height:1.15;
+  }
+  .lobby-note{ font-size:14px; margin:0; }
+  .player-list{ display:flex; flex-direction:column; gap:8px; width:min(88vw,380px); }
+  .player-row{
+    display:flex; align-items:center; gap:10px; background:var(--soft); border:3px solid var(--ink);
+    border-radius:14px; padding:9px 14px; font-size:16px;
+  }
+  .player-row.empty{ opacity:.45; border-style:dashed; }
+  .p-dot{ width:20px; height:20px; border-radius:50%; border:2.5px solid var(--ink); flex:none; }
+  .p-host{ margin-left:auto; font-size:12px; background:var(--pink); color:#fff; border-radius:999px; padding:2px 9px; border:2px solid var(--ink); }
+
+  /* ---------- ゲーム画面 ---------- */
+  #screen-game{ padding:0; position:relative; background:#20304f; }
+  #arena-wrap{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  #arena{ display:block; border-radius:6px; touch-action:none; }
+  #hud{
+    position:absolute; top:0; left:0; right:0; display:flex; align-items:flex-start; gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) 10px 0; pointer-events:none; z-index:5;
+  }
+  .hud-chip{
+    background:rgba(255,255,255,.92); border:2.5px solid var(--ink); border-radius:999px;
+    padding:3px 12px; font-size:15px; font-weight:900; white-space:nowrap;
+  }
+  .hud-chip.timer{ font-variant-numeric:tabular-nums; }
+  .hud-chip.timer.low{ background:var(--red); color:#fff; }
+  #btn-quit{ pointer-events:auto; margin-left:auto; }
+  #hold-banner{
+    position:absolute; top:calc(52px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    background:var(--yellow); border:3px solid var(--ink); border-radius:999px; padding:5px 18px;
+    font-size:17px; font-weight:900; white-space:nowrap; display:none; z-index:5;
+    animation:bannerPulse .5s ease-in-out infinite alternate;
+  }
+  @keyframes bannerPulse{ from{ scale:1;} to{ scale:1.06;} }
+  #my-status{
+    position:absolute; left:10px; bottom:calc(118px + env(safe-area-inset-bottom)); z-index:5; pointer-events:none;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .hp-bar{ width:118px; height:14px; border:2.5px solid var(--ink); border-radius:999px; background:#fff; overflow:hidden; }
+  .hp-fill{ height:100%; background:#58c94e; width:100%; transition:width .15s; }
+  .hp-fill.low{ background:var(--red); }
+  .ammo-row{ display:flex; gap:4px; }
+  .ammo-pip{ width:22px; height:12px; border:2.5px solid var(--ink); border-radius:6px; background:var(--yellow); }
+  .ammo-pip.off{ background:#fff; opacity:.5; }
+
+  /* ---------- 操作系 ---------- */
+  #stick-zone{
+    position:absolute; left:0; bottom:0; width:46%; height:46%; z-index:6; touch-action:none;
+  }
+  #stick-base{
+    position:absolute; width:104px; height:104px; border-radius:50%; border:3px solid rgba(255,255,255,.85);
+    background:rgba(255,255,255,.18); display:none; transform:translate(-50%,-50%); pointer-events:none;
+  }
+  #stick-knob{
+    position:absolute; width:48px; height:48px; border-radius:50%; border:3px solid var(--ink);
+    background:rgba(255,255,255,.9); display:none; transform:translate(-50%,-50%); pointer-events:none;
+  }
+  #btns-right{
+    position:absolute; right:12px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:6;
+    display:flex; align-items:flex-end; gap:10px;
+  }
+  #btn-dash{
+    width:64px; height:64px; border-radius:50%; border:3px solid var(--ink); background:#fff; color:var(--ink);
+    font-size:13px; font-weight:900; box-shadow:0 4px 0 var(--ink); touch-action:none; position:relative;
+  }
+  #btn-dash.ready{ background:var(--teal); color:#fff; }
+  #btn-dash:disabled{ opacity:.55; }
+  #btn-dash .charge{
+    position:absolute; top:-7px; right:-7px; background:var(--pink); color:#fff; border:2px solid var(--ink);
+    border-radius:999px; font-size:12px; padding:0 7px; line-height:1.5;
+  }
+  #btn-attack{
+    width:88px; height:88px; border-radius:50%; border:3px solid var(--ink); background:var(--pink); color:#fff;
+    font-size:17px; font-weight:900; box-shadow:0 5px 0 var(--ink); touch-action:none;
+  }
+  #btn-attack:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+
+  /* ---------- 結果バナー ---------- */
+  #result-overlay{
+    position:absolute; inset:0; z-index:9; display:none; align-items:center; justify-content:center;
+    background:rgba(22,38,76,.55); padding:18px;
+  }
+  #result-card{
+    background:#fff; border:4px solid var(--ink); border-radius:24px; padding:22px 20px; text-align:center;
+    width:min(90vw,420px); animation:pop .5s cubic-bezier(.2,2.2,.4,1) both;
+    max-height:92dvh; overflow-y:auto;
+  }
+  #result-title{ font-size:30px; font-weight:900; margin:0 0 6px; line-height:1.25; }
+  #result-sub{ font-size:15px; margin:0 0 12px; }
+  .result-row{
+    display:flex; align-items:center; gap:9px; font-size:16px; padding:6px 10px; border-radius:12px; background:var(--soft); margin-bottom:6px;
+  }
+  .result-row .gems{ margin-left:auto; font-weight:900; }
+  #result-btns{ display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap; }
+
+  /* ---------- 汎用モーダル ---------- */
+  .modal{
+    position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center;
+    background:rgba(22,38,76,.55); padding:18px;
+  }
+  .modal.open{ display:flex; }
+  .modal-card{
+    background:#fff; border:4px solid var(--ink); border-radius:22px; padding:20px; text-align:center; width:min(90vw,400px);
+  }
+  .modal-card p{ font-size:16px; margin:4px 0 14px; }
+  .modal-btns{ display:flex; gap:10px; justify-content:center; }
+  #toast{
+    position:fixed; left:50%; bottom:calc(26px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:var(--ink); color:#fff; border-radius:999px; padding:8px 18px; font-size:14px; font-weight:800;
+    display:none; z-index:30; white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- ======== タイトル ======== -->
+<div id="screen-title" class="screen active">
+  <div class="logo-gems"><span class="mini-gem">💎</span><span class="mini-gem">👑</span><span class="mini-gem">💎</span></div>
+  <h1 class="logo"><span class="l1">ジュエル</span><span class="l2">争奪</span><br><span class="l3">ばとる！</span></h1>
+  <p class="tagline">宝石を10個集めて15秒キープしたら勝ち！<br>やられると宝石は全部ドロップ…</p>
+  <div class="title-block">
+    <input id="input-name" class="name-input" type="text" maxlength="10" placeholder="ニックネーム">
+    <button id="btn-create" class="btn pink">ルームを作る</button>
+  </div>
+  <div class="divider">または</div>
+  <div class="title-block">
+    <input id="input-code" class="code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off">
+    <button id="btn-join" class="btn teal">コードで参加</button>
+  </div>
+  <p id="title-err" class="err"></p>
+  <div class="howto">
+    <b>あそびかた</b>（2〜4人・全員敵の個人戦）<br>
+    ・左スティックで移動、攻撃ボタンで一番近い敵へ散弾（オート照準）<br>
+    ・中央の鉱山から出る宝石💎を拾って集めよう。10個集めて<b>15秒キープ</b>で勝ち！<br>
+    ・キープ中の人は👑つきで全員に見える。やられると宝石を全部落とす<br>
+    ・散弾を3発当てるとダッシュがたまる（ダッシュ中は無敵）<br>
+    ・制限時間3分。時間切れは宝石数の一番多い人の勝ち<br>
+    ・PCは WASD／矢印キー＋スペース（ダッシュは Shift）でも遊べる
+  </div>
+</div>
+
+<!-- ======== ロビー ======== -->
+<div id="screen-lobby" class="screen">
+  <p class="lobby-title">ルームコード</p>
+  <div id="lobby-code" class="room-code">----</div>
+  <p class="lobby-note">友達にこのコードを教えてね（2〜4人）</p>
+  <div id="lobby-players" class="player-list"></div>
+  <button id="btn-start" class="btn pink">バトルスタート！</button>
+  <p id="lobby-err" class="err"></p>
+  <button id="btn-lobby-quit" class="btn white small">やめる</button>
+</div>
+
+<!-- ======== ゲーム ======== -->
+<div id="screen-game" class="screen">
+  <div id="arena-wrap"><canvas id="arena"></canvas></div>
+  <div id="hud">
+    <span id="hud-timer" class="hud-chip timer">3:00</span>
+    <span id="hud-gems" class="hud-chip">💎 0</span>
+    <span id="hud-leader" class="hud-chip" style="display:none"></span>
+    <button id="btn-quit" class="btn white small">やめる</button>
+  </div>
+  <div id="hold-banner"></div>
+  <div id="my-status">
+    <div class="hp-bar"><div id="hp-fill" class="hp-fill"></div></div>
+    <div class="ammo-row" id="ammo-row">
+      <span class="ammo-pip"></span><span class="ammo-pip"></span><span class="ammo-pip"></span>
+    </div>
+  </div>
+  <div id="stick-zone">
+    <div id="stick-base"></div>
+    <div id="stick-knob"></div>
+  </div>
+  <div id="btns-right">
+    <button id="btn-dash">ダッシュ<span class="charge" id="dash-charge" style="display:none">0</span></button>
+    <button id="btn-attack">こうげき</button>
+  </div>
+  <div id="result-overlay">
+    <div id="result-card">
+      <p id="result-title"></p>
+      <p id="result-sub"></p>
+      <div id="result-list"></div>
+      <div id="result-btns">
+        <button id="btn-rematch" class="btn pink">もう一度</button>
+        <button id="btn-result-home" class="btn white">ホームに戻る</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== 確認モーダル ======== -->
+<div id="modal-confirm" class="modal">
+  <div class="modal-card">
+    <p id="modal-text">バトルをやめますか？</p>
+    <div class="modal-btns">
+      <button id="modal-yes" class="btn pink small">やめる</button>
+      <button id="modal-no" class="btn white small">つづける</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="firebase-config.js"></script>
+<script>
+// === PURE LOGIC START ===
+// ゲームの純粋ロジック（DOM・Firebaseに依存しない）。Nodeテストから抽出して検証する。
+const WORLD = { w: 960, h: 640 };
+const PLAYER_R = 16;
+const PLAYER_SPEED = 235;          // 単位/秒
+const MAX_HP = 100;
+const PELLET_COUNT = 5;            // 散弾1射の弾数
+const PELLET_SPREAD = 0.92;        // 扇の広がり（ラジアン、約53度）
+const PELLET_DAMAGE = 8;
+const PELLET_RANGE = 265;
+const PELLET_SPEED = 660;
+const AUTO_AIM_RANGE = 330;
+const MAX_AMMO = 3;
+const RELOAD_MS = 900;             // 1発回復する間隔
+const WIN_GEMS = 10;
+const HOLD_MS = 15000;             // 10個キープで勝ちになる時間
+const TIME_LIMIT_MS = 180000;      // 制限時間3分
+const RESPAWN_MS = 3000;
+const RESPAWN_INV_MS = 2000;
+const DASH_HITS_NEEDED = 3;        // ダッシュ1回分に必要な命中数
+const DASH_DIST = 155;
+const DASH_MS = 180;
+const GEM_CAP = 10;                // 鉱山が湧かせる場の宝石の上限
+const MINE_SPAWN_MS = 2500;
+const GEM_R = 11;
+const MINE = { x: 480, y: 320, r: 38 };
+
+const WALLS = [
+  { x: 218, y: 118, w: 124, h: 36 }, { x: 618, y: 118, w: 124, h: 36 },
+  { x: 218, y: 486, w: 124, h: 36 }, { x: 618, y: 486, w: 124, h: 36 },
+  { x: 452, y: 196, w: 56, h: 82 },  { x: 452, y: 362, w: 56, h: 82 },
+  { x: 78,  y: 290, w: 36, h: 60 },  { x: 846, y: 290, w: 36, h: 60 }
+];
+const BUSHES = [
+  { x: 118, y: 56,  w: 150, h: 92 }, { x: 692, y: 56,  w: 150, h: 92 },
+  { x: 118, y: 492, w: 150, h: 92 }, { x: 692, y: 492, w: 150, h: 92 },
+  { x: 322, y: 268, w: 92, h: 104 }, { x: 546, y: 268, w: 92, h: 104 }
+];
+const SPAWNS = [
+  { x: 72, y: 72 }, { x: 888, y: 72 }, { x: 72, y: 568 }, { x: 888, y: 568 }
+];
+const PLAYER_COLORS = ["#ff5252", "#3d9bff", "#f5a623", "#58c94e"];
+
+function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+
+function clampPlayerToWorld(x, y) {
+  return {
+    x: Math.min(WORLD.w - PLAYER_R, Math.max(PLAYER_R, x)),
+    y: Math.min(WORLD.h - PLAYER_R, Math.max(PLAYER_R, y))
+  };
+}
+
+function circleHitsRect(cx, cy, r, rect) {
+  const nx = Math.min(rect.x + rect.w, Math.max(rect.x, cx));
+  const ny = Math.min(rect.y + rect.h, Math.max(rect.y, cy));
+  return dist(cx, cy, nx, ny) < r;
+}
+
+// 壁にめり込んだ円を押し出す
+function resolveWallCollision(x, y, r, walls) {
+  let px = x, py = y;
+  for (const w of walls) {
+    const nx = Math.min(w.x + w.w, Math.max(w.x, px));
+    const ny = Math.min(w.y + w.h, Math.max(w.y, py));
+    const d = dist(px, py, nx, ny);
+    if (d >= r) continue;
+    if (d === 0) { // 中心が壁の中：最も浅い方向へ押し出す
+      const left = px - w.x, right = w.x + w.w - px, top = py - w.y, bottom = w.y + w.h - py;
+      const m = Math.min(left, right, top, bottom);
+      if (m === left) px = w.x - r; else if (m === right) px = w.x + w.w + r;
+      else if (m === top) py = w.y - r; else py = w.y + w.h + r;
+    } else {
+      px = nx + (px - nx) / d * r;
+      py = ny + (py - ny) / d * r;
+    }
+  }
+  return { x: px, y: py };
+}
+
+// 移動（壁ずり＋ワールド端クランプ込み）
+function movePlayer(pos, dx, dy, dt) {
+  const len = Math.hypot(dx, dy);
+  if (len < 0.001 || dt <= 0) return { x: pos.x, y: pos.y };
+  const step = PLAYER_SPEED * dt;
+  let nx = pos.x + dx / len * Math.min(step, step * Math.min(1, len));
+  let ny = pos.y + dy / len * Math.min(step, step * Math.min(1, len));
+  const r1 = resolveWallCollision(nx, pos.y, PLAYER_R, WALLS); // 横だけ先に
+  const r2 = resolveWallCollision(r1.x, ny, PLAYER_R, WALLS);  // 次に縦
+  return clampPlayerToWorld(r2.x, r2.y);
+}
+
+function pointInRect(x, y, rect) {
+  return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+}
+function pointInBush(x, y) { return BUSHES.some((b) => pointInRect(x, y, b)); }
+function pointInWall(x, y) { return WALLS.some((w) => pointInRect(x, y, w)); }
+
+// 茂み隠れ判定：本人以外からは見えない。ただし宝石10個以上の保持者は例外（全員に見える）
+function isHiddenFrom(player, viewerUid) {
+  if (!player || player.uid === viewerUid) return false;
+  if (!player.alive) return false;
+  if ((player.gems || 0) >= WIN_GEMS) return false;
+  return pointInBush(player.x, player.y);
+}
+
+// 散弾の角度列（中心角を真ん中に扇状）
+function pelletAngles(baseAngle) {
+  const out = [];
+  for (let i = 0; i < PELLET_COUNT; i++) {
+    const t = PELLET_COUNT === 1 ? 0 : i / (PELLET_COUNT - 1) - 0.5;
+    out.push(baseAngle + t * PELLET_SPREAD);
+  }
+  return out;
+}
+
+// 線分と円の交差（弾のステップ移動用）
+function segmentHitsCircle(x1, y1, x2, y2, cx, cy, r) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 === 0 ? 0 : ((cx - x1) * dx + (cy - y1) * dy) / l2;
+  t = Math.min(1, Math.max(0, t));
+  return dist(x1 + t * dx, y1 + t * dy, cx, cy) <= r;
+}
+
+// 線分と矩形の交差（弾の壁ブロック用）
+function segmentHitsRect(x1, y1, x2, y2, rect) {
+  if (pointInRect(x1, y1, rect) || pointInRect(x2, y2, rect)) return true;
+  const edges = [
+    [rect.x, rect.y, rect.x + rect.w, rect.y], [rect.x + rect.w, rect.y, rect.x + rect.w, rect.y + rect.h],
+    [rect.x + rect.w, rect.y + rect.h, rect.x, rect.y + rect.h], [rect.x, rect.y + rect.h, rect.x, rect.y]
+  ];
+  return edges.some(([ax, ay, bx, by]) => segmentsIntersect(x1, y1, x2, y2, ax, ay, bx, by));
+}
+function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (d === 0) return false;
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d;
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+function segmentBlockedByWall(x1, y1, x2, y2) {
+  return WALLS.some((w) => segmentHitsRect(x1, y1, x2, y2, w));
+}
+
+// 一番近い敵（生存・無敵でない・茂み隠れでない）。いなければ null
+function nearestEnemy(me, players, now) {
+  let best = null, bestD = AUTO_AIM_RANGE;
+  for (const p of players) {
+    if (!p || p.uid === me.uid || !p.alive) continue;
+    if ((p.invUntil || 0) > now) continue;
+    if (isHiddenFrom(p, me.uid)) continue;
+    const d = dist(me.x, me.y, p.x, p.y);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  return best;
+}
+
+// ダッシュチャージ：命中を加算。3発で1回分たまる
+function addHitProgress(state) {
+  let progress = (state.hitProgress || 0) + 1;
+  let charges = state.dashCharges || 0;
+  let charged = false;
+  if (progress >= DASH_HITS_NEEDED) { progress = 0; charges += 1; charged = true; }
+  return { hitProgress: progress, dashCharges: charges, charged };
+}
+function consumeDash(state) {
+  if ((state.dashCharges || 0) <= 0) return { ok: false, dashCharges: state.dashCharges || 0 };
+  return { ok: true, dashCharges: state.dashCharges - 1 };
+}
+
+// 弾薬：撃てるか＆リロード進行
+function tryFire(ammo, now) {
+  const a = ammoTick(ammo, now);
+  if (a.ammo <= 0) return { fired: false, ammo: a };
+  const n = a.ammo - 1;
+  return {
+    fired: true,
+    ammo: { ammo: n, reloadAt: n >= MAX_AMMO ? null : (a.reloadAt != null ? a.reloadAt : now + RELOAD_MS) }
+  };
+}
+function ammoTick(ammo, now) {
+  let { ammo: n, reloadAt } = ammo;
+  if (n >= MAX_AMMO) return { ammo: MAX_AMMO, reloadAt: null };
+  if (reloadAt == null) reloadAt = now + RELOAD_MS;
+  while (n < MAX_AMMO && now >= reloadAt) { n += 1; reloadAt += RELOAD_MS; }
+  return { ammo: n, reloadAt: n >= MAX_AMMO ? null : reloadAt };
+}
+
+// 10個キープ判定。holdStart: キープ開始時刻（nullなら未開始）
+function nextHoldStart(now, prevHoldStart, gems) {
+  if (gems >= WIN_GEMS) return prevHoldStart == null ? now : prevHoldStart;
+  return null;
+}
+function evaluateHold(now, holdStart, gems) {
+  if (gems < WIN_GEMS || holdStart == null) return { holding: false, remainingMs: HOLD_MS, won: false };
+  const elapsed = now - holdStart;
+  return { holding: true, remainingMs: Math.max(0, HOLD_MS - elapsed), won: elapsed >= HOLD_MS };
+}
+
+// 時間切れ判定：宝石最多の勝ち、同数トップは引き分け
+function timeLimitWinner(players) {
+  const list = players.filter(Boolean);
+  if (list.length === 0) return { winnerUid: null, draw: true, maxGems: 0 };
+  const maxGems = Math.max(...list.map((p) => p.gems || 0));
+  const tops = list.filter((p) => (p.gems || 0) === maxGems);
+  if (tops.length !== 1) return { winnerUid: null, draw: true, maxGems };
+  return { winnerUid: tops[0].uid, draw: false, maxGems };
+}
+
+// 死亡時の宝石ドロップ位置（壁の中には置かない）
+function dropGemPositions(x, y, count, rng) {
+  const rand = rng || Math.random;
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    let gx = x, gy = y;
+    for (let tries = 0; tries < 12; tries++) {
+      const ang = rand() * Math.PI * 2;
+      const d = 14 + rand() * 52;
+      const cx = Math.min(WORLD.w - 14, Math.max(14, x + Math.cos(ang) * d));
+      const cy = Math.min(WORLD.h - 14, Math.max(14, y + Math.sin(ang) * d));
+      if (!pointInWall(cx, cy)) { gx = cx; gy = cy; break; }
+      gx = cx; gy = cy;
+    }
+    if (pointInWall(gx, gy)) { const r = resolveWallCollision(gx, gy, GEM_R + 2, WALLS); gx = r.x; gy = r.y; }
+    out.push({ x: Math.round(gx), y: Math.round(gy) });
+  }
+  return out;
+}
+
+// 鉱山からの宝石出現位置
+function mineSpawnPosition(rng) {
+  const rand = rng || Math.random;
+  for (let tries = 0; tries < 12; tries++) {
+    const ang = rand() * Math.PI * 2;
+    const d = MINE.r + 12 + rand() * 46;
+    const x = MINE.x + Math.cos(ang) * d, y = MINE.y + Math.sin(ang) * d;
+    if (!pointInWall(x, y)) return { x: Math.round(x), y: Math.round(y) };
+  }
+  return { x: MINE.x, y: MINE.y - MINE.r - 20 };
+}
+
+// 宝石を拾える距離か
+function canClaimGem(px, py, gem) {
+  return dist(px, py, gem.x, gem.y) <= PLAYER_R + GEM_R + 2;
+}
+
+function respawnDue(deathAt, now) { return deathAt != null && now - deathAt >= RESPAWN_MS; }
+function isInvincible(player, now) { return !!player && (player.invUntil || 0) > now; }
+// === PURE LOGIC END ===
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, set, get, update, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const app = initializeApp(window.FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const SYNC_MS = 120;
+
+let myUid = null;
+let authReady = null;
+function ensureAuth() {
+  if (!authReady) {
+    authReady = new Promise((resolve) => {
+      onAuthStateChanged(auth, (u) => { if (u) { myUid = u.uid; resolve(u.uid); } });
+    });
+    signInAnonymously(auth).catch((e) => console.error(e));
+  }
+  return authReady;
+}
+ensureAuth();
+
+// ---------- 画面・共通UI ----------
+const $ = (id) => document.getElementById(id);
+function showScreen(name) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  $("screen-" + name).classList.add("active");
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 2400);
+}
+function myName() {
+  const v = $("input-name").value.trim();
+  return v || "プレイヤー";
+}
+$("input-name").value = localStorage.getItem("jewel-name") || "";
+$("input-name").addEventListener("change", () => localStorage.setItem("jewel-name", myName()));
+
+// ---------- ルーム状態 ----------
+let roomCode = null;
+let room = null;             // 最新スナップショット
+let roomListener = null;
+let intentionalLeave = false;
+let isHost = false;
+let mySeat = 0;
+let prevStatus = null;
+
+function makeCode() {
+  let s = "";
+  for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+function roomRef() { return ref(db, "jewel/" + roomCode); }
+function myPlayerRef() { return ref(db, "jewel/" + roomCode + "/players/" + myUid); }
+function playersArray() {
+  if (!room || !room.players) return [];
+  return Object.entries(room.players).map(([uid, p]) => ({ uid, ...p }));
+}
+function lobbyPlayer(seat) {
+  const sp = SPAWNS[seat];
+  return {
+    name: myName(), color: PLAYER_COLORS[seat], seat,
+    x: sp.x, y: sp.y, hp: MAX_HP, gems: 0, alive: true, invUntil: 0, holdStart: null
+  };
+}
+
+async function createRoom() {
+  $("title-err").textContent = "";
+  await ensureAuth();
+  localStorage.setItem("jewel-name", myName());
+  for (let tries = 0; tries < 6; tries++) {
+    const code = makeCode();
+    const snap = await get(ref(db, "jewel/" + code));
+    if (snap.exists()) continue;
+    roomCode = code; isHost = true; mySeat = 0; intentionalLeave = false;
+    await set(roomRef(), {
+      status: "lobby", host: myUid, createdAt: Date.now(), startedAt: 0,
+      winner: null, draw: false, winReason: null,
+      players: { [myUid]: lobbyPlayer(0) }, gems: null, shots: null
+    });
+    enterLobby();
+    return;
+  }
+  $("title-err").textContent = "ルームを作れませんでした。もう一度試してね";
+}
+
+async function joinRoom() {
+  $("title-err").textContent = "";
+  const code = $("input-code").value.trim().toUpperCase();
+  if (code.length !== 4) { $("title-err").textContent = "4文字のコードを入れてね"; return; }
+  await ensureAuth();
+  localStorage.setItem("jewel-name", myName());
+  const snap = await get(ref(db, "jewel/" + code));
+  if (!snap.exists()) { $("title-err").textContent = "そのコードのルームが見つからないよ"; return; }
+  const r = snap.val();
+  if (r.status !== "lobby") { $("title-err").textContent = "そのルームはもう対戦中だよ"; return; }
+  const count = r.players ? Object.keys(r.players).length : 0;
+  if (count >= 4) { $("title-err").textContent = "そのルームは満員だよ"; return; }
+  roomCode = code; isHost = false; mySeat = count; intentionalLeave = false;
+  await update(ref(db, "jewel/" + code + "/players/" + myUid), lobbyPlayer(count));
+  enterLobby();
+}
+
+function enterLobby() {
+  showScreen("lobby");
+  $("lobby-code").textContent = roomCode;
+  attachRoomListener();
+}
+
+function attachRoomListener() {
+  if (roomListener) roomListener();
+  roomListener = onValue(roomRef(), (snap) => {
+    if (!snap.exists()) {
+      if (!intentionalLeave) { toast("ルームが解散しました"); leaveToTitle(); }
+      return;
+    }
+    room = snap.val();
+    onRoomUpdate();
+  });
+}
+
+function onRoomUpdate() {
+  if (!room) return;
+  if (room.status === "lobby") { renderLobby(); prevStatus = "lobby"; return; }
+  if (room.status === "playing") {
+    if (prevStatus !== "playing") {
+      resetLocalGame();
+      showScreen("game");
+      resizeCanvas();
+      startLoop();
+    }
+    prevStatus = "playing";
+    checkMyDeath();
+    return;
+  }
+  if (room.status === "finished") {
+    if (prevStatus !== "finished") showResult();
+    prevStatus = "finished";
+  }
+}
+
+function renderLobby() {
+  const list = $("lobby-players");
+  const arr = playersArray().sort((a, b) => a.seat - b.seat);
+  list.innerHTML = "";
+  for (let i = 0; i < 4; i++) {
+    const p = arr[i];
+    const row = document.createElement("div");
+    row.className = "player-row" + (p ? "" : " empty");
+    if (p) {
+      row.innerHTML = `<span class="p-dot" style="background:${p.color}"></span><span></span>` +
+        (p.uid === room.host ? `<span class="p-host">ホスト</span>` : "");
+      row.querySelector("span:nth-child(2)").textContent = p.name + (p.uid === myUid ? "（あなた）" : "");
+    } else {
+      row.innerHTML = `<span class="p-dot" style="background:#ccc"></span><span>まち中…</span>`;
+    }
+    list.appendChild(row);
+  }
+  const startBtn = $("btn-start");
+  if (isHost) {
+    startBtn.style.display = "";
+    startBtn.disabled = arr.length < 2;
+    startBtn.textContent = arr.length < 2 ? "2人以上でスタート" : "バトルスタート！";
+    $("lobby-err").textContent = "";
+  } else {
+    startBtn.style.display = "none";
+    $("lobby-err").textContent = "ホストがスタートするのを待ってね";
+  }
+}
+
+async function startGame() {
+  if (!isHost || !room) return;
+  const players = {};
+  for (const p of playersArray()) {
+    const sp = SPAWNS[p.seat];
+    players[p.uid] = {
+      name: p.name, color: p.color, seat: p.seat,
+      x: sp.x, y: sp.y, hp: MAX_HP, gems: 0, alive: true, invUntil: 0, holdStart: null
+    };
+  }
+  await set(roomRef(), {
+    status: "playing", host: room.host, createdAt: room.createdAt || Date.now(),
+    startedAt: Date.now(), winner: null, draw: false, winReason: null,
+    players, gems: null, shots: null
+  });
+}
+
+// ---------- ローカルゲーム状態 ----------
+let myPos = { x: SPAWNS[0].x, y: SPAWNS[0].y };
+let myGems = 0;
+let myAlive = true;
+let myDeathAt = null;
+let myRespawnInvUntil = 0;
+let myDashInvUntil = 0;
+let myHoldStart = null;
+let ammoState = { ammo: MAX_AMMO, reloadAt: null };
+let dashState = { hitProgress: 0, dashCharges: 0 };
+let facing = -Math.PI / 2;
+let moveVec = { x: 0, y: 0 };
+let attackHeld = false;
+let lastShotAt = 0;
+let dashing = null; // {dx, dy, until}
+let pellets = [];   // {x,y,angle,traveled,mine}
+let renderPos = {}; // uid -> {x,y}
+let lastSyncAt = 0;
+let lastMineSpawnAt = 0;
+let loopRunning = false;
+let seenShots = new Set();
+let shotsListener = null;
+
+function resetLocalGame() {
+  const me = room && room.players ? room.players[myUid] : null;
+  mySeat = me ? me.seat : mySeat;
+  myPos = { x: SPAWNS[mySeat].x, y: SPAWNS[mySeat].y };
+  myGems = 0; myAlive = true; myDeathAt = null;
+  myRespawnInvUntil = 0; myDashInvUntil = 0; myHoldStart = null;
+  ammoState = { ammo: MAX_AMMO, reloadAt: null };
+  dashState = { hitProgress: 0, dashCharges: 0 };
+  pellets = []; renderPos = {}; seenShots = new Set();
+  lastMineSpawnAt = room && room.startedAt ? room.startedAt : Date.now();
+  $("result-overlay").style.display = "none";
+  attachShotsListener();
+  updateAmmoHud(); updateDashHud();
+}
+
+function attachShotsListener() {
+  if (shotsListener) shotsListener();
+  shotsListener = onValue(ref(db, "jewel/" + roomCode + "/shots"), (snap) => {
+    const shots = snap.val() || {};
+    for (const [id, s] of Object.entries(shots)) {
+      if (seenShots.has(id)) continue;
+      seenShots.add(id);
+      if (s.uid === myUid) continue;
+      if (Date.now() - (s.t || 0) > 1200) continue;
+      spawnPellets(s.x, s.y, s.angle, false);
+    }
+  });
+}
+
+function spawnPellets(x, y, baseAngle, mine) {
+  for (const a of pelletAngles(baseAngle)) {
+    pellets.push({ x, y, angle: a, traveled: 0, mine });
+  }
+}
+
+// ---------- 射撃・ダメージ ----------
+function tryShoot(now) {
+  if (!myAlive || !room || room.status !== "playing") return;
+  if (now < myRespawnInvUntil) return; // 復活直後は攻撃不可
+  if (now - lastShotAt < 170) return;
+  const res = tryFire(ammoState, now);
+  ammoState = res.ammo;
+  updateAmmoHud();
+  if (!res.fired) return;
+  lastShotAt = now;
+  const me = { uid: myUid, x: myPos.x, y: myPos.y };
+  const target = nearestEnemy(me, playersArray(), now);
+  const baseAngle = target ? Math.atan2(target.y - myPos.y, target.x - myPos.x) : facing;
+  spawnPellets(myPos.x, myPos.y, baseAngle, true);
+  // 他クライアント描画用に発射イベントを共有
+  const shotRef = push(ref(db, "jewel/" + roomCode + "/shots"));
+  set(shotRef, { uid: myUid, x: Math.round(myPos.x), y: Math.round(myPos.y), angle: baseAngle, t: now }).catch(() => {});
+  setTimeout(() => { set(shotRef, null).catch(() => {}); }, 1500);
+}
+
+function damagePlayer(victimUid, dmg) {
+  const hpRef = ref(db, "jewel/" + roomCode + "/players/" + victimUid + "/hp");
+  runTransaction(hpRef, (cur) => Math.max(0, (cur == null ? MAX_HP : cur) - dmg)).catch(() => {});
+}
+
+function updatePellets(dt, now) {
+  const players = playersArray();
+  const next = [];
+  for (const p of pellets) {
+    const step = PELLET_SPEED * dt;
+    const nx = p.x + Math.cos(p.angle) * step;
+    const ny = p.y + Math.sin(p.angle) * step;
+    if (segmentBlockedByWall(p.x, p.y, nx, ny)) continue;
+    p.traveled += step;
+    if (p.traveled > PELLET_RANGE) continue;
+    if (p.mine) {
+      let hit = false;
+      for (const e of players) {
+        if (e.uid === myUid || !e.alive) continue;
+        if (isInvincible(e, now)) continue;
+        if (segmentHitsCircle(p.x, p.y, nx, ny, e.x, e.y, PLAYER_R + 2)) {
+          damagePlayer(e.uid, PELLET_DAMAGE);
+          dashState = addHitProgress(dashState);
+          updateDashHud();
+          hit = true;
+          break;
+        }
+      }
+      if (hit) continue;
+    }
+    p.x = nx; p.y = ny;
+    next.push(p);
+  }
+  pellets = next;
+}
+
+// ---------- ダッシュ ----------
+function tryDash(now) {
+  if (!myAlive || !room || room.status !== "playing") return;
+  const res = consumeDash(dashState);
+  if (!res.ok) return;
+  dashState = { ...dashState, dashCharges: res.dashCharges };
+  let dx = moveVec.x, dy = moveVec.y;
+  if (Math.hypot(dx, dy) < 0.1) { dx = Math.cos(facing); dy = Math.sin(facing); }
+  const len = Math.hypot(dx, dy);
+  dashing = { dx: dx / len, dy: dy / len, until: now + DASH_MS };
+  myDashInvUntil = now + DASH_MS;
+  updateDashHud();
+  syncNow();
+}
+
+// ---------- 死亡・復活 ----------
+function checkMyDeath() {
+  const me = room && room.players ? room.players[myUid] : null;
+  if (!me || !myAlive) return;
+  if (Date.now() < myRespawnInvUntil) return; // 復活直後の古いスナップショットで二重に死なない
+  if ((me.hp == null ? MAX_HP : me.hp) > 0) return;
+  myAlive = false;
+  myDeathAt = Date.now();
+  myHoldStart = null;
+  const drops = dropGemPositions(myPos.x, myPos.y, myGems);
+  myGems = 0;
+  const upd = { gems: 0, alive: false, holdStart: null };
+  update(myPlayerRef(), upd).catch(() => {});
+  if (drops.length) {
+    const gemsRef = ref(db, "jewel/" + roomCode + "/gems");
+    const gUpd = {};
+    for (const d of drops) gUpd[push(gemsRef).key] = d;
+    update(gemsRef, gUpd).catch(() => {});
+  }
+  toast("やられた！宝石を全部落とした…");
+}
+
+function respawn(now) {
+  myPos = { x: SPAWNS[mySeat].x, y: SPAWNS[mySeat].y };
+  myAlive = true;
+  myDeathAt = null;
+  myRespawnInvUntil = now + RESPAWN_INV_MS;
+  update(myPlayerRef(), {
+    x: Math.round(myPos.x), y: Math.round(myPos.y), hp: MAX_HP,
+    alive: true, gems: 0, invUntil: myRespawnInvUntil, holdStart: null
+  }).catch(() => {});
+}
+
+// ---------- 宝石 ----------
+async function claimGem(gemId) {
+  const gemRef = ref(db, "jewel/" + roomCode + "/gems/" + gemId);
+  let sawGem = false;
+  try {
+    const result = await runTransaction(gemRef, (cur) => {
+      if (cur === null) return cur;
+      sawGem = true;
+      return null;
+    });
+    if (result.committed && sawGem) {
+      myGems += 1;
+      syncNow();
+    }
+  } catch (e) { /* 競合時は無視 */ }
+}
+
+function checkGemPickup() {
+  if (!myAlive || !room || !room.gems) return;
+  for (const [gemId, g] of Object.entries(room.gems)) {
+    if (canClaimGem(myPos.x, myPos.y, g)) claimGem(gemId);
+  }
+}
+
+// ---------- 勝敗 ----------
+function finishGame(winnerUid, draw, reason) {
+  update(roomRef(), {
+    status: "finished", winner: winnerUid, draw: !!draw, winReason: reason, finishedAt: Date.now()
+  }).catch(() => {});
+}
+
+function hostDuties(now) {
+  if (!isHost || !room || room.status !== "playing") return;
+  // 鉱山から宝石を湧かせる
+  const groundCount = room.gems ? Object.keys(room.gems).length : 0;
+  if (groundCount < GEM_CAP && now - lastMineSpawnAt >= MINE_SPAWN_MS) {
+    lastMineSpawnAt = now;
+    const pos = mineSpawnPosition();
+    const gemsRef = ref(db, "jewel/" + roomCode + "/gems");
+    const key = push(gemsRef).key;
+    update(gemsRef, { [key]: pos }).catch(() => {});
+  }
+  // 制限時間
+  if (room.startedAt && now - room.startedAt >= TIME_LIMIT_MS) {
+    const res = timeLimitWinner(playersArray());
+    finishGame(res.winnerUid, res.draw, "time");
+  }
+}
+
+function myHoldDuty(now) {
+  const nh = nextHoldStart(now, myHoldStart, myGems);
+  if (nh !== myHoldStart) { myHoldStart = nh; }
+  const ev = evaluateHold(now, myHoldStart, myGems);
+  if (ev.won && room && room.status === "playing") {
+    finishGame(myUid, false, "hold");
+  }
+}
+
+// ---------- 同期 ----------
+function syncNow() {
+  if (!roomCode || !myUid) return;
+  const now = Date.now();
+  update(myPlayerRef(), {
+    x: Math.round(myPos.x), y: Math.round(myPos.y),
+    gems: myGems, alive: myAlive,
+    invUntil: Math.max(myRespawnInvUntil, myDashInvUntil),
+    holdStart: myHoldStart
+  }).catch(() => {});
+}
+
+// ---------- メインループ ----------
+let lastFrameAt = 0;
+function startLoop() {
+  if (loopRunning) return;
+  loopRunning = true;
+  lastFrameAt = performance.now();
+  requestAnimationFrame(frame);
+}
+
+function frame(t) {
+  if (!loopRunning) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (t - lastFrameAt) / 1000);
+  lastFrameAt = t;
+  const now = Date.now();
+  if (!room || room.status === "finished") { draw(now); return; }
+  if (room.status !== "playing") return;
+
+  // 移動
+  if (myAlive) {
+    if (dashing && now < dashing.until) {
+      const dashSpeed = DASH_DIST / (DASH_MS / 1000);
+      const nx = myPos.x + dashing.dx * dashSpeed * dt;
+      const ny = myPos.y + dashing.dy * dashSpeed * dt;
+      const resolved = resolveWallCollision(nx, ny, PLAYER_R, WALLS);
+      myPos = clampPlayerToWorld(resolved.x, resolved.y);
+    } else {
+      dashing = null;
+      if (Math.hypot(moveVec.x, moveVec.y) > 0.05) {
+        facing = Math.atan2(moveVec.y, moveVec.x);
+        myPos = movePlayer(myPos, moveVec.x, moveVec.y, dt);
+      }
+    }
+    if (attackHeld) tryShoot(now);
+    checkGemPickup();
+  } else if (respawnDue(myDeathAt, now)) {
+    respawn(now);
+  }
+
+  ammoState = ammoTick(ammoState, now);
+  updateAmmoHud();
+  myHoldDuty(now);
+  hostDuties(now);
+  updatePellets(dt, now);
+
+  // 他プレイヤーの補間
+  for (const p of playersArray()) {
+    if (p.uid === myUid) continue;
+    const rp = renderPos[p.uid] || { x: p.x, y: p.y };
+    const k = Math.min(1, dt * 14);
+    rp.x += (p.x - rp.x) * k;
+    rp.y += (p.y - rp.y) * k;
+    renderPos[p.uid] = rp;
+  }
+
+  if (now - lastSyncAt >= SYNC_MS) { lastSyncAt = now; syncNow(); }
+  updateHud(now);
+  draw(now);
+}
+
+// ---------- HUD ----------
+function fmtTime(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function updateHud(now) {
+  const remain = room && room.startedAt ? TIME_LIMIT_MS - (now - room.startedAt) : TIME_LIMIT_MS;
+  const timer = $("hud-timer");
+  timer.textContent = fmtTime(remain);
+  timer.classList.toggle("low", remain <= 30000);
+  $("hud-gems").textContent = "💎 " + myGems;
+  const players = playersArray();
+  const leader = players.slice().sort((a, b) => (b.gems || 0) - (a.gems || 0))[0];
+  const leaderChip = $("hud-leader");
+  if (leader && (leader.gems || 0) > 0) {
+    leaderChip.style.display = "";
+    leaderChip.textContent = "👑 " + leader.name + " 💎" + leader.gems;
+  } else leaderChip.style.display = "none";
+  // キープ中バナー
+  const holder = players.find((p) => (p.gems || 0) >= WIN_GEMS && p.holdStart != null && p.alive);
+  const banner = $("hold-banner");
+  if (holder) {
+    const ev = evaluateHold(now, holder.holdStart, holder.gems);
+    banner.style.display = "block";
+    banner.textContent = `👑 ${holder.name} キープ中… あと ${Math.ceil(ev.remainingMs / 1000)} 秒！`;
+  } else banner.style.display = "none";
+  // 自分のHP
+  const me = room && room.players ? room.players[myUid] : null;
+  const hp = me ? (me.hp == null ? MAX_HP : me.hp) : MAX_HP;
+  const fill = $("hp-fill");
+  fill.style.width = Math.max(0, hp) + "%";
+  fill.classList.toggle("low", hp <= 30);
+}
+function updateAmmoHud() {
+  const pips = $("ammo-row").children;
+  for (let i = 0; i < pips.length; i++) pips[i].classList.toggle("off", i >= ammoState.ammo);
+}
+function updateDashHud() {
+  const btn = $("btn-dash");
+  const badge = $("dash-charge");
+  btn.classList.toggle("ready", dashState.dashCharges > 0);
+  btn.disabled = dashState.dashCharges <= 0;
+  badge.style.display = dashState.dashCharges > 0 ? "" : "none";
+  badge.textContent = dashState.dashCharges;
+}
+
+// ---------- 結果 ----------
+function showResult() {
+  showScreen("game");
+  const players = playersArray().sort((a, b) => (b.gems || 0) - (a.gems || 0));
+  const title = $("result-title");
+  const sub = $("result-sub");
+  if (room.draw) {
+    title.textContent = "🤝 引き分け！";
+    sub.textContent = "宝石の数が同点だったよ";
+  } else {
+    const w = players.find((p) => p.uid === room.winner);
+    title.textContent = "🏆 " + (w ? w.name : "？") + " の勝ち！";
+    sub.textContent = room.winReason === "hold"
+      ? "宝石10個を15秒キープ！"
+      : "時間切れ・宝石数で勝利！";
+  }
+  const list = $("result-list");
+  list.innerHTML = "";
+  for (const p of players) {
+    const row = document.createElement("div");
+    row.className = "result-row";
+    row.innerHTML = `<span class="p-dot" style="background:${p.color}"></span><span></span><span class="gems">💎 ${p.gems || 0}</span>`;
+    row.querySelector("span:nth-child(2)").textContent = p.name + (p.uid === room.winner && !room.draw ? " 👑" : "");
+    list.appendChild(row);
+  }
+  $("btn-rematch").style.display = isHost ? "" : "none";
+  $("result-overlay").style.display = "flex";
+}
+
+// ---------- 描画 ----------
+const canvas = $("arena");
+const ctx = canvas.getContext("2d");
+let viewScale = 1;
+function resizeCanvas() {
+  const wrap = $("arena-wrap");
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
+  const scale = Math.min(w / WORLD.w, h / WORLD.h);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = Math.floor(WORLD.w * scale) + "px";
+  canvas.style.height = Math.floor(WORLD.h * scale) + "px";
+  canvas.width = Math.floor(WORLD.w * scale * dpr);
+  canvas.height = Math.floor(WORLD.h * scale * dpr);
+  viewScale = scale * dpr;
+}
+window.addEventListener("resize", resizeCanvas);
+
+function draw(now) {
+  if (!room) return;
+  ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+  // 床
+  ctx.fillStyle = "#7ec850";
+  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillStyle = "#74bd47";
+  for (let gx = 0; gx < WORLD.w; gx += 48) for (let gy = 0; gy < WORLD.h; gy += 48) {
+    if (((gx + gy) / 48) % 2 === 0) ctx.fillRect(gx, gy, 48, 48);
+  }
+  // スポーン地点
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(SPAWNS[i].x, SPAWNS[i].y, 26, 0, Math.PI * 2);
+    ctx.fillStyle = PLAYER_COLORS[i] + "33";
+    ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = PLAYER_COLORS[i]; ctx.stroke();
+  }
+  // 鉱山
+  ctx.beginPath();
+  ctx.arc(MINE.x, MINE.y, MINE.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#8d6e63"; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = "#5d4037"; ctx.stroke();
+  ctx.font = "30px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("⛏️", MINE.x, MINE.y + 1);
+  // 宝石
+  const gems = room.gems || {};
+  for (const g of Object.values(gems)) drawGem(g.x, g.y, now);
+  // 壁
+  for (const w of WALLS) {
+    ctx.fillStyle = "#90a4ae";
+    roundRect(w.x, w.y, w.w, w.h, 7); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = "#546e7a";
+    roundRect(w.x, w.y, w.w, w.h, 7); ctx.stroke();
+    ctx.fillStyle = "#b0bec5";
+    roundRect(w.x + 4, w.y + 4, w.w - 8, 9, 4); ctx.fill();
+  }
+  // 茂み（プレイヤーより下に薄く、上からも被せるため2回描く内の1回目）
+  drawBushes(0.55);
+  // プレイヤー
+  const players = playersArray();
+  for (const p of players) {
+    if (p.uid === myUid) drawPlayer(myPos.x, myPos.y, p, now, true);
+    else {
+      if (isHiddenFrom(p, myUid)) continue;
+      const rp = renderPos[p.uid] || { x: p.x, y: p.y };
+      drawPlayer(rp.x, rp.y, p, now, false);
+    }
+  }
+  drawBushes(0.35); // 茂みの葉を上から薄く被せて「隠れている」感じに
+  // 弾
+  for (const p of pellets) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff59d"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#f5a623"; ctx.stroke();
+  }
+  // 死亡中表示
+  if (!myAlive) {
+    ctx.fillStyle = "rgba(22,38,76,.45)";
+    ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+    ctx.fillStyle = "#fff";
+    ctx.font = "900 34px sans-serif"; ctx.textAlign = "center";
+    const remain = Math.max(0, Math.ceil((RESPAWN_MS - (now - (myDeathAt || now))) / 1000));
+    ctx.fillText("やられた… 復活まで " + remain + " 秒", WORLD.w / 2, WORLD.h / 2);
+  }
+}
+
+function drawBushes(alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  for (const b of BUSHES) {
+    ctx.fillStyle = "#2e7d32";
+    roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+    ctx.fillStyle = "#43a047";
+    const n = Math.floor(b.w * b.h / 2600);
+    for (let i = 0; i < n; i++) {
+      const lx = b.x + 10 + ((i * 47) % Math.max(1, b.w - 20));
+      const ly = b.y + 10 + ((i * 31) % Math.max(1, b.h - 20));
+      ctx.beginPath(); ctx.arc(lx, ly, 9, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawGem(x, y, now) {
+  const bob = Math.sin(now / 300 + x) * 2.5;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = "#37c8f5";
+  ctx.fillRect(-8, -8, 16, 16);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = "#0288d1"; ctx.strokeRect(-8, -8, 16, 16);
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  ctx.fillRect(-8, -8, 16, 6);
+  ctx.restore();
+}
+
+function drawPlayer(x, y, p, now, isMe) {
+  if (!p.alive) return;
+  const inv = isInvincible(p, now) || (isMe && now < myDashInvUntil);
+  ctx.save();
+  if (inv) ctx.globalAlpha = 0.45;
+  // 体
+  ctx.beginPath();
+  ctx.arc(x, y, PLAYER_R, 0, Math.PI * 2);
+  ctx.fillStyle = p.color; ctx.fill();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = "#16264c"; ctx.stroke();
+  // 目（向きの代わり）
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(x - 5, y - 2, 4, 0, Math.PI * 2); ctx.arc(x + 5, y - 2, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#16264c";
+  ctx.beginPath(); ctx.arc(x - 5, y - 1, 2, 0, Math.PI * 2); ctx.arc(x + 5, y - 1, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // 王冠（保持者）
+  if ((p.gems || 0) >= WIN_GEMS) {
+    ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("👑", x, y - PLAYER_R - 24);
+  }
+  // 名前＋宝石数
+  ctx.font = "800 12.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,255,255,.9)";
+  const label = p.name + " 💎" + (p.gems || 0);
+  ctx.strokeText(label, x, y - PLAYER_R - 10);
+  ctx.fillStyle = "#16264c";
+  ctx.fillText(label, x, y - PLAYER_R - 10);
+  // HPバー
+  const hp = p.hp == null ? MAX_HP : p.hp;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x - 17, y + PLAYER_R + 5, 34, 6.5);
+  ctx.fillStyle = hp <= 30 ? "#ff5252" : "#58c94e";
+  ctx.fillRect(x - 17, y + PLAYER_R + 5, 34 * Math.max(0, hp) / MAX_HP, 6.5);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = "#16264c";
+  ctx.strokeRect(x - 17, y + PLAYER_R + 5, 34, 6.5);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// ---------- 入力：スティック ----------
+const stickZone = $("stick-zone");
+let stickId = null;
+let stickCenter = { x: 0, y: 0 };
+function stickPoint(e) {
+  const rect = stickZone.getBoundingClientRect();
+  return { x: e.clientX - rect.left + stickZone.offsetLeft, y: e.clientY - rect.top + stickZone.offsetTop };
+}
+stickZone.addEventListener("pointerdown", (e) => {
+  if (stickId !== null) return;
+  stickId = e.pointerId;
+  stickZone.setPointerCapture(e.pointerId);
+  const base = $("stick-base"), knob = $("stick-knob");
+  const r = stickZone.getBoundingClientRect();
+  stickCenter = { x: e.clientX - r.left, y: e.clientY - r.top };
+  base.style.display = "block"; knob.style.display = "block";
+  base.style.left = stickCenter.x + "px"; base.style.top = stickCenter.y + "px";
+  knob.style.left = stickCenter.x + "px"; knob.style.top = stickCenter.y + "px";
+});
+stickZone.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== stickId) return;
+  const r = stickZone.getBoundingClientRect();
+  let dx = e.clientX - r.left - stickCenter.x;
+  let dy = e.clientY - r.top - stickCenter.y;
+  const len = Math.hypot(dx, dy);
+  const max = 46;
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  moveVec = { x: dx / max, y: dy / max };
+  const knob = $("stick-knob");
+  knob.style.left = (stickCenter.x + dx) + "px";
+  knob.style.top = (stickCenter.y + dy) + "px";
+});
+function stickEnd(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = null;
+  moveVec = { x: 0, y: 0 };
+  $("stick-base").style.display = "none";
+  $("stick-knob").style.display = "none";
+}
+stickZone.addEventListener("pointerup", stickEnd);
+stickZone.addEventListener("pointercancel", stickEnd);
+
+// ---------- 入力：ボタン ----------
+const atk = $("btn-attack");
+atk.addEventListener("pointerdown", (e) => { e.preventDefault(); attackHeld = true; tryShoot(Date.now()); });
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => atk.addEventListener(ev, () => { attackHeld = false; }));
+$("btn-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); tryDash(Date.now()); });
+
+// ---------- 入力：キーボード ----------
+const keys = new Set();
+window.addEventListener("keydown", (e) => {
+  if ($("screen-game").classList.contains("active")) {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+    if (e.key === " ") attackHeld = true;
+    if (e.key === "Shift" || e.key === "k" || e.key === "K") tryDash(Date.now());
+  }
+  keys.add(e.key.toLowerCase());
+  updateKeyVec();
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key === " ") attackHeld = false;
+  keys.delete(e.key.toLowerCase());
+  updateKeyVec();
+});
+function updateKeyVec() {
+  if (stickId !== null) return;
+  let x = 0, y = 0;
+  if (keys.has("a") || keys.has("arrowleft")) x -= 1;
+  if (keys.has("d") || keys.has("arrowright")) x += 1;
+  if (keys.has("w") || keys.has("arrowup")) y -= 1;
+  if (keys.has("s") || keys.has("arrowdown")) y += 1;
+  moveVec = { x, y };
+}
+
+// ---------- 退出 ----------
+let confirmAction = null;
+function askConfirm(text, action) {
+  $("modal-text").textContent = text;
+  confirmAction = action;
+  $("modal-confirm").classList.add("open");
+}
+$("modal-no").addEventListener("click", () => { $("modal-confirm").classList.remove("open"); confirmAction = null; });
+$("modal-yes").addEventListener("click", () => {
+  $("modal-confirm").classList.remove("open");
+  if (confirmAction) { const a = confirmAction; confirmAction = null; a(); }
+});
+
+async function quitRoom() {
+  intentionalLeave = true;
+  loopRunning = false;
+  const code = roomCode, host = isHost, uid = myUid;
+  detachListeners();
+  if (code && uid) {
+    try {
+      if (host) await set(ref(db, "jewel/" + code), null);
+      else await set(ref(db, "jewel/" + code + "/players/" + uid), null);
+    } catch (e) { /* 失敗してもタイトルへ戻す */ }
+  }
+  roomCode = null; room = null; isHost = false; prevStatus = null;
+  $("result-overlay").style.display = "none";
+  showScreen("title");
+}
+function detachListeners() {
+  if (roomListener) { roomListener(); roomListener = null; }
+  if (shotsListener) { shotsListener(); shotsListener = null; }
+}
+function leaveToTitle() {
+  intentionalLeave = true;
+  loopRunning = false;
+  detachListeners();
+  roomCode = null; room = null; isHost = false; prevStatus = null;
+  $("result-overlay").style.display = "none";
+  showScreen("title");
+}
+
+// ---------- ボタン配線 ----------
+$("btn-create").addEventListener("click", createRoom);
+$("btn-join").addEventListener("click", joinRoom);
+$("input-code").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); });
+$("btn-start").addEventListener("click", startGame);
+$("btn-lobby-quit").addEventListener("click", () => askConfirm("ルームをやめますか？", quitRoom));
+$("btn-quit").addEventListener("click", () =>
+  askConfirm(isHost ? "ホストがやめるとルームが解散します。やめますか？" : "バトルをやめますか？", quitRoom));
+$("btn-rematch").addEventListener("click", () => { if (isHost) startGame(); });
+$("btn-result-home").addEventListener("click", quitRoom);
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+</script>
+</body>
+</html>

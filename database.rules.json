@@ -1,0 +1,1 @@
+{"rules":{"coyote":{"$code":{".read":"auth != null",".write":"auth != null"}},"jewel":{"$code":{".read":"auth != null",".write":"auth != null"}},"rooms":{"$code":{".read":"auth != null",".write":"auth != null"}},"suuji":{"$code":{".read":"auth != null",".write":"auth != null"}}}}
